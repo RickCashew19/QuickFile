@@ -2,6 +2,7 @@ const adminService = require('../services/admin.service');
 const staffService = require('../services/staff.service');
 const reportsService = require('../services/reports.service');
 const asyncHandler = require('../helpers/asyncHandler');
+const { validateListQuery } = require('../middlewares/validateListQuery.middleware');
 
 function requireDeleteConfirmation(req, res) {
   if (!req.body || req.body.confirm !== 'DELETE') {
@@ -160,7 +161,11 @@ const deleteCitizen = asyncHandler(async (req, res) => {
 // ==============================================================================
 
 const listRecords = asyncHandler(async (req, res) => {
-  const data = await adminService.listAllRecords(req.query);
+  validateListQuery(req.query);
+  // Pass only known fields through: an attacker-supplied query must never be
+  // spread into the listing service (mirrors the staff list controller).
+  const { page, limit, status, document_type_id, from, to, search } = req.query;
+  const data = await adminService.listAllRecords({ page, limit, status, document_type_id, from, to, search });
   return res.status(200).json({
     success: true,
     message: 'Records retrieved successfully.',
@@ -242,7 +247,11 @@ const listAuditLogs = asyncHandler(async (req, res) => {
 });
 
 const getReports = asyncHandler(async (req, res) => {
-  const data = await reportsService.getStructuredReportData(req.query);
+  validateListQuery(req.query);
+  // Only reporting filters are caller-settable. isExport/maxRows/actorUser
+  // are internal service parameters and must not come from the query string.
+  const { from, to, document_type_id, page, limit } = req.query;
+  const data = await reportsService.getStructuredReportData({ from, to, document_type_id, page, limit });
   return res.status(200).json({
     success: true,
     message: 'Admin reports generated successfully.',

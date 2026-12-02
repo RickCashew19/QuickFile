@@ -141,7 +141,23 @@ async function listStaffRequests({
       query.status = valid.length > 0 ? { $in: valid } : { $in: ['__none__'] };
     } else if (typeof status === 'string' && Object.values(REQUEST_STATUSES).includes(status)) {
       query.status = status;
-    } else if (typeof status === 'object' && status.$in) {
+    } else if (typeof status === 'object' && status !== null) {
+      // Defense in depth: listRecords() passes an internally-built
+      // { $in: [...] } filter here. Only that exact, allowlist-checked shape is
+      // permitted — arbitrary caller-supplied objects never reach the query.
+      const keys = Object.keys(status);
+      const isInternalFilter =
+        keys.length === 1 &&
+        keys[0] === '$in' &&
+        Array.isArray(status.$in) &&
+        status.$in.every(
+          (s) => s === '__none__' || Object.values(REQUEST_STATUSES).includes(s)
+        );
+      if (!isInternalFilter) {
+        const error = new Error('Validation error: "status" must be a single string.');
+        error.statusCode = 400;
+        throw error;
+      }
       query.status = status;
     }
   }
