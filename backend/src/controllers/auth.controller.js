@@ -2,6 +2,8 @@ const authService = require('../services/auth.service');
 const { rotateSession } = require('../services/refreshSession.service');
 const { verifyRecaptcha } = require('../helpers/recaptcha');
 const { isValidEmail } = require('../helpers/emailValidator');
+const { validatePasswordPolicy } = require('../validators/passwordValidator');
+const { str } = require('../validators/fieldValidator');
 const asyncHandler = require('../helpers/asyncHandler');
 const {
   setAuthCookie,
@@ -66,10 +68,24 @@ const register = asyncHandler(async (req, res) => {
     });
   }
 
-  if (password.length < 8 || password.length > 72) {
+  try {
+    // Same policy as password reset: length + compromised-password denylist.
+    // Enforces the rule at registration instead of only at reset.
+    str(first_name, 'first_name', { min: 1, max: 100 });
+    str(last_name, 'last_name', { min: 1, max: 100 });
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message,
+      data: null,
+    });
+  }
+
+  const passwordPolicy = validatePasswordPolicy(password);
+  if (!passwordPolicy.valid) {
     return res.status(400).json({
       success: false,
-      message: 'Validation error: Password must be between 8 and 72 characters.',
+      message: passwordPolicy.message,
       data: null,
     });
   }

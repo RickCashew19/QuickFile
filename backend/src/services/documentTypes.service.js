@@ -1,4 +1,5 @@
 const { DocumentType, DocumentRequest, AuditLog } = require('../models');
+const { str } = require('../validators/fieldValidator');
 
 /**
  * List all document types (including inactive)
@@ -26,13 +27,12 @@ async function getDocumentTypeById(id) {
 async function createDocumentType(data, actorUser, ipAddress, userAgent) {
   const { name, code, description, fee, processing_days, requirements, is_active } = data;
 
-  if (!name || !code) {
-    const error = new Error('Validation error: Document name and code are required.');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const normalizedCode = code.toUpperCase().trim();
+  const trimmedName = str(name, 'name', { min: 1, max: 100 });
+  const normalizedCode = str(code, 'code', { min: 1, max: 50 }).toUpperCase();
+  const trimmedDescription = str(description, 'description', { max: 500 });
+  const requirementsList = Array.isArray(requirements)
+    ? requirements.map((item, i) => str(item, `requirements[${i}]`, { max: 500 }))
+    : [];
   const existing = await DocumentType.findOne({ code: normalizedCode });
   if (existing) {
     const error = new Error(`Document type with code "${normalizedCode}" already exists.`);
@@ -41,12 +41,12 @@ async function createDocumentType(data, actorUser, ipAddress, userAgent) {
   }
 
   const newDocType = await DocumentType.create({
-    name: name.trim(),
+    name: trimmedName,
     code: normalizedCode,
-    description: (description || '').trim(),
+    description: trimmedDescription,
     fee: fee !== undefined ? Number(fee) : 0,
     processing_days: processing_days !== undefined ? Number(processing_days) : 1,
-    requirements: Array.isArray(requirements) ? requirements : [],
+    requirements: requirementsList,
     is_active: is_active !== undefined ? Boolean(is_active) : true,
   });
 
@@ -78,20 +78,27 @@ async function updateDocumentType(id, data, actorUser, ipAddress, userAgent) {
 
   const updatableFields = ['name', 'code', 'description', 'fee', 'processing_days', 'requirements', 'is_active'];
 
-  if (data.code && data.code.toUpperCase().trim() !== docType.code) {
-    const duplicate = await DocumentType.findOne({ code: data.code.toUpperCase().trim() });
+  const normalizedCode = data.code !== undefined
+    ? str(data.code, 'code', { min: 1, max: 50 }).toUpperCase()
+    : null;
+  if (normalizedCode && normalizedCode !== docType.code) {
+    const duplicate = await DocumentType.findOne({ code: normalizedCode });
     if (duplicate) {
       const error = new Error(`Document type with code "${data.code}" already exists.`);
       error.statusCode = 409;
       throw error;
     }
-    docType.code = data.code.toUpperCase().trim();
+    docType.code = normalizedCode;
   }
 
   for (const field of updatableFields) {
     if (field !== 'code' && data[field] !== undefined) {
       if (field === 'name' || field === 'description') {
-        docType[field] = data[field].trim();
+        docType[field] = str(data[field], field, { max: field === 'name' ? 100 : 500 });
+      } else if (field === 'requirements') {
+        docType[field] = Array.isArray(data[field])
+          ? data[field].map((item, i) => str(item, `requirements[${i}]`, { max: 500 }))
+          : [];
       } else if (field === 'fee' || field === 'processing_days') {
         docType[field] = Number(data[field]);
       } else if (field === 'is_active') {

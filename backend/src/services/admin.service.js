@@ -25,6 +25,8 @@ const {
 const { getDateRanges, escapeRegex } = require('../helpers/dateUtil');
 const { normalizePhilippinePhone } = require('../helpers/phoneUtil');
 const { isValidEmail } = require('../helpers/emailValidator');
+const { str } = require('../validators/fieldValidator');
+const { validatePasswordPolicy } = require('../validators/passwordValidator');
 const staffService = require('./staff.service');
 const { revokeUserSessions } = require('./refreshSession.service');
 
@@ -313,15 +315,12 @@ async function createStaff(data, actorUser) {
     throw err;
   }
 
-  if (!full_name || full_name.trim().length < 2 || full_name.trim().length > 100) {
-    const err = new Error('Validation error: Full name must be between 2 and 100 characters.');
-    err.statusCode = 400;
-    throw err;
-  }
+  const trimmedFullName = str(full_name, 'full_name', { min: 2, max: 100 });
 
   let normalizedPhone = '';
-  if (phone && phone.trim()) {
-    const norm = normalizePhilippinePhone(phone);
+  const trimmedPhone = str(phone, 'phone', { max: 30 });
+  if (trimmedPhone) {
+    const norm = normalizePhilippinePhone(trimmedPhone);
     if (!norm.isValid) {
       const err = new Error('Validation error: Invalid Philippine phone number format. Must be an 11-digit mobile number (e.g. 09171234567 or +639171234567).');
       err.statusCode = 400;
@@ -330,6 +329,13 @@ async function createStaff(data, actorUser) {
     normalizedPhone = norm.local;
   }
 
+  // Shared length + denylist policy first, then the stricter staff rule.
+  const passwordPolicy = validatePasswordPolicy(password);
+  if (!passwordPolicy.valid) {
+    const err = new Error(passwordPolicy.message);
+    err.statusCode = 400;
+    throw err;
+  }
   const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d).{8,72}$/;
   if (!password || !passwordRegex.test(password)) {
     const err = new Error('Validation error: Password must be between 8 and 72 characters and contain both letters and numbers.');
@@ -344,10 +350,14 @@ async function createStaff(data, actorUser) {
     throw err;
   }
 
-  if (employee_id && employee_id.trim()) {
-    const existingEmployee = await StaffDetail.findOne({ employee_id: employee_id.trim() });
+  const trimmedEmployeeId = str(employee_id, 'employee_id', { max: 50 });
+  const trimmedPosition = str(position, 'position', { max: 100 });
+  const trimmedDepartment = str(department, 'department', { max: 100 });
+
+  if (trimmedEmployeeId) {
+    const existingEmployee = await StaffDetail.findOne({ employee_id: trimmedEmployeeId });
     if (existingEmployee) {
-      const err = new Error(`Employee ID "${employee_id.trim()}" is already assigned to another staff member.`);
+      const err = new Error(`Employee ID "${trimmedEmployeeId}" is already assigned to another staff member.`);
       err.statusCode = 409;
       throw err;
     }
@@ -373,7 +383,7 @@ async function createStaff(data, actorUser) {
   const user = await User.create({
     email: email.toLowerCase().trim(),
     password_hash: passwordHash,
-    full_name: full_name.trim(),
+    full_name: trimmedFullName,
     phone: normalizedPhone,
     role: ROLES.STAFF,
     is_active: true,
@@ -384,9 +394,9 @@ async function createStaff(data, actorUser) {
   try {
     detail = await StaffDetail.create({
       user_id: user._id,
-      employee_id: employee_id ? employee_id.trim() : '',
-      position: position ? position.trim() : 'Barangay Staff',
-      department: department ? department.trim() : 'General Services',
+      employee_id: trimmedEmployeeId,
+      position: trimmedPosition || 'Barangay Staff',
+      department: trimmedDepartment || 'General Services',
       contact_number: normalizedPhone,
     });
 
@@ -436,18 +446,14 @@ async function updateStaff(id, data, actorUser) {
   const { full_name, phone, employee_id, position, department } = data;
 
   if (full_name !== undefined) {
-    if (typeof full_name !== 'string' || full_name.trim().length < 2 || full_name.trim().length > 100) {
-      const err = new Error('Validation error: Full name must be between 2 and 100 characters.');
-      err.statusCode = 400;
-      throw err;
-    }
-    user.full_name = full_name.trim();
+    user.full_name = str(full_name, 'full_name', { min: 2, max: 100 });
   }
 
   let normalizedUpdatePhone = undefined;
   if (phone !== undefined) {
-    if (phone && phone.trim()) {
-      const norm = normalizePhilippinePhone(phone);
+    const trimmedPhone = str(phone, 'phone', { max: 30 });
+    if (trimmedPhone) {
+      const norm = normalizePhilippinePhone(trimmedPhone);
       if (!norm.isValid) {
         const err = new Error('Validation error: Invalid Philippine phone number format. Must be an 11-digit mobile number (e.g. 09171234567 or +639171234567).');
         err.statusCode = 400;
@@ -468,23 +474,26 @@ async function updateStaff(id, data, actorUser) {
     detail = new StaffDetail({ user_id: id });
   }
 
-  if (employee_id !== undefined && employee_id.trim() !== detail.employee_id) {
-    if (employee_id.trim()) {
-      const existing = await StaffDetail.findOne({
-        employee_id: employee_id.trim(),
-        user_id: { $ne: id },
-      });
-      if (existing) {
-        const err = new Error(`Employee ID "${employee_id.trim()}" is already assigned to another staff member.`);
-        err.statusCode = 409;
-        throw err;
+  if (employee_id !== undefined) {
+    const trimmedEmployeeId = str(employee_id, 'employee_id', { max: 50 });
+    if (trimmedEmployeeId !== detail.employee_id) {
+      if (trimmedEmployeeId) {
+        const existing = await StaffDetail.findOne({
+          employee_id: trimmedEmployeeId,
+          user_id: { $ne: id },
+        });
+        if (existing) {
+          const err = new Error(`Employee ID "${trimmedEmployeeId}" is already assigned to another staff member.`);
+          err.statusCode = 409;
+          throw err;
+        }
       }
+      detail.employee_id = trimmedEmployeeId;
     }
-    detail.employee_id = employee_id.trim();
   }
 
-  if (position !== undefined) detail.position = position.trim();
-  if (department !== undefined) detail.department = department.trim();
+  if (position !== undefined) detail.position = str(position, 'position', { max: 100 });
+  if (department !== undefined) detail.department = str(department, 'department', { max: 100 });
   if (normalizedUpdatePhone !== undefined) detail.contact_number = normalizedUpdatePhone;
   await detail.save();
 
@@ -598,6 +607,12 @@ async function updateStaffPermissions(id, permissions, actorUser) {
 }
 
 async function resetStaffPassword(id, newPassword, actorUser) {
+  const passwordPolicy = validatePasswordPolicy(newPassword);
+  if (!passwordPolicy.valid) {
+    const err = new Error(passwordPolicy.message);
+    err.statusCode = 400;
+    throw err;
+  }
   const passwordRegex = /^(?=.*[a-zA-Z])(?=.*\d).{8,72}$/;
   if (!newPassword || !passwordRegex.test(newPassword)) {
     const err = new Error('Validation error: New password must be between 8 and 72 characters and contain both letters and numbers.');

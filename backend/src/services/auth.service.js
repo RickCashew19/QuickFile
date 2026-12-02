@@ -4,6 +4,7 @@ const { OAuth2Client } = require('google-auth-library');
 const { config } = require('../config');
 const { ROLES, PASSWORD_RESET } = require('../config/constants');
 const { validatePasswordPolicy } = require('../validators/passwordValidator');
+const { str } = require('../validators/fieldValidator');
 const {
   User,
   CitizenProfile,
@@ -96,6 +97,19 @@ async function registerCitizen(payload, ipAddress, userAgent) {
     emergency_contact_number,
   } = payload;
 
+  // Type-check and length-bound every optional string before any .trim() call.
+  // Non-string values previously threw a TypeError and returned 500.
+  const text = {
+    first_name: str(first_name, 'first_name', { min: 1, max: 100 }),
+    middle_name: str(middle_name, 'middle_name', { max: 100 }),
+    last_name: str(last_name, 'last_name', { min: 1, max: 100 }),
+    suffix: str(suffix, 'suffix', { max: 20 }),
+    purok_zone: str(purok_zone, 'purok_zone', { max: 100 }),
+    street_address: str(street_address, 'street_address', { max: 200 }),
+    occupation: str(occupation, 'occupation', { max: 100 }),
+    emergency_contact_name: str(emergency_contact_name, 'emergency_contact_name', { max: 100 }),
+  };
+
   if (!isValidEmail(email)) {
     const error = new Error('Validation error: A valid email address is required.');
     error.statusCode = 400;
@@ -112,7 +126,7 @@ async function registerCitizen(payload, ipAddress, userAgent) {
 
   const passwordHash = await User.hashPassword(password);
 
-  let primaryPhone = (phone || contact_number || '').trim();
+  let primaryPhone = str(phone || contact_number || '', 'phone', { max: 30 });
   if (primaryPhone) {
     const norm = normalizePhilippinePhone(primaryPhone);
     if (norm.isValid) {
@@ -120,7 +134,7 @@ async function registerCitizen(payload, ipAddress, userAgent) {
     }
   }
 
-  let emergencyPhone = (emergency_contact_number || '').trim();
+  let emergencyPhone = str(emergency_contact_number || '', 'emergency_contact_number', { max: 30 });
   if (emergencyPhone) {
     const normEmergency = normalizePhilippinePhone(emergencyPhone);
     if (normEmergency.isValid) {
@@ -131,21 +145,21 @@ async function registerCitizen(payload, ipAddress, userAgent) {
   // Build the profile payload first, then derive the User mirror from the very
   // same data so the two records can never disagree at creation time.
   const profileData = {
-    first_name: first_name.trim(),
-    middle_name: (middle_name || '').trim(),
-    last_name: last_name.trim(),
-    suffix: (suffix || '').trim(),
+    first_name: text.first_name,
+    middle_name: text.middle_name,
+    last_name: text.last_name,
+    suffix: text.suffix,
     contact_number: primaryPhone,
     birthdate: new Date(birthdate),
     gender,
     civil_status: civil_status || 'single',
-    purok_zone: (purok_zone || '').trim(),
-    street_address: (street_address || '').trim(),
-    barangay: (barangay || config.jurisdiction.barangayName()).trim(),
-    city: (city || config.jurisdiction.cityMunicipality()).trim(),
-    province: (province || config.jurisdiction.province()).trim(),
-    occupation: (occupation || '').trim(),
-    emergency_contact_name: (emergency_contact_name || '').trim(),
+    purok_zone: text.purok_zone,
+    street_address: text.street_address,
+    barangay: str(barangay || config.jurisdiction.barangayName(), 'barangay', { max: 100 }),
+    city: str(city || config.jurisdiction.cityMunicipality(), 'city', { max: 100 }),
+    province: str(province || config.jurisdiction.province(), 'province', { max: 100 }),
+    occupation: text.occupation,
+    emergency_contact_name: text.emergency_contact_name,
     emergency_contact_number: emergencyPhone,
     profile_complete: true,
   };
