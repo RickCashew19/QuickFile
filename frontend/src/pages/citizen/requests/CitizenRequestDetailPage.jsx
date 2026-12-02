@@ -97,6 +97,11 @@ export function CitizenRequestDetailPage() {
       return;
     }
 
+    if (cancelReason.trim().length > 500) {
+      setCancelError('Cancellation reason cannot exceed 500 characters.');
+      return;
+    }
+
     setCancelLoading(true);
     setCancelError(null);
     try {
@@ -314,6 +319,7 @@ export function CitizenRequestDetailPage() {
           onChange={(e) => setCancelReason(e.target.value)}
           placeholder="Please explain why you are cancelling this request..."
           required
+          maxLength={500}
           helperText={`${cancelReason.length}/500 characters`}
         />
       </Modal>

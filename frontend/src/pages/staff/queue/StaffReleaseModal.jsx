@@ -28,9 +28,14 @@ export function StaffReleaseModal({
         setError('Please state the specific reason for fee waiver.');
         return;
       }
+      const reference = paymentReference.trim();
+      if (!/^[A-Za-z0-9 _\-/#.]{0,50}$/.test(reference)) {
+        setError('Reference must be 50 characters or fewer and use only letters, numbers, spaces, - _ / # or .');
+        return;
+      }
       onConfirm({
         payment_status: paymentStatus,
-        payment_reference: paymentReference.trim(),
+        payment_reference: reference,
         waiver_reason: waiverReason.trim(),
       });
     } else {
@@ -99,6 +104,8 @@ export function StaffReleaseModal({
                 value={paymentReference}
                 placeholder="e.g. OR-84729"
                 onChange={(e) => setPaymentReference(e.target.value)}
+                maxLength={50}
+                error={paymentReference.trim().length > 50 ? 'Reference cannot exceed 50 characters.' : null}
                 disabled={loading}
               />
             ) : (

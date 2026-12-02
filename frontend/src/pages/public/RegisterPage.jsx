@@ -9,6 +9,7 @@ import { Alert } from '../../components/shared/Alert';
 import { Icon } from '../../components/shared/Icon';
 import { Logo } from '../../components/shared/Logo';
 import { cleanPhoneInput, normalizePhilippinePhone } from '../../utils/phoneUtil';
+import { isValidEmail } from '../../validators/validators';
 import './RegisterPage.css';
 import './LoginPage.css';
 
@@ -96,6 +97,11 @@ export function RegisterPage() {
       !formData.gender
     ) {
       setErrorMessage('Please fill in all required fields marked with an asterisk (*).');
+      return;
+    }
+
+    if (!isValidEmail(formData.email)) {
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
 

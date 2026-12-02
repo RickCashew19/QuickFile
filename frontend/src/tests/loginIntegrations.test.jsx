@@ -230,5 +230,34 @@ describe('Login Integrations Hooks & Page Suite', () => {
         expect(screen.queryByText(/session has expired/i)).not.toBeInTheDocument();
       });
     });
+
+    it('rejects a malformed email before calling the login service', async () => {
+      publicService.getConfig.mockResolvedValue({
+        system_name: 'QuickFile',
+        barangay_name: 'Barangay Central',
+        integrations: { recaptcha_enabled: false, google_login_enabled: false },
+      });
+
+      render(
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Sign In')).toBeInTheDocument();
+      });
+
+      fireEvent.change(screen.getByLabelText(/email address/i), {
+        target: { value: 'not-an-email' },
+      });
+      fireEvent.change(screen.getByLabelText(/^password/i), {
+        target: { value: 'somepassword' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+      expect(await screen.findByText('Please enter a valid email address.')).toBeInTheDocument();
+      expect(mockAuth.login).not.toHaveBeenCalled();
+    });
   });
 });

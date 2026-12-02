@@ -416,11 +416,36 @@ async function initiateApiKeyRegistration({ suAdminKey, settings = {}, resetKeys
     userAgent,
   });
 
-  // 2. Validate allowlisted custom keys
+  // 2. Validate allowlisted custom keys AND their values. Previously only the
+  //    key names were checked; arbitrary strings (including a non-numeric SMTP
+  //    port or 10,000-character token) were stored verbatim.
   const keys = Object.keys(settings || {});
   for (const k of keys) {
     if (!ALLOWED_CUSTOM_ENV_KEYS.includes(k)) {
       const err = new Error(`Invalid custom configuration key: "${k}".`);
+      err.statusCode = 400;
+      throw err;
+    }
+    const value = settings[k];
+    if (typeof value !== 'string') {
+      const err = new Error(`Validation error: ${k} must be a string.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    settings[k] = value.trim();
+    const maxLength = k === 'CUSTOM_SMS_GATEWAY_URL' || k === 'CUSTOM_SMTP_HOST' ? 500 : 200;
+    if (settings[k].length > maxLength) {
+      const err = new Error(`Validation error: ${k} must be at most ${maxLength} characters.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    if (k === 'CUSTOM_SMTP_PORT' && !/^\d{1,5}$/.test(settings[k])) {
+      const err = new Error('Validation error: CUSTOM_SMTP_PORT must be a whole number between 1 and 65535.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (k === 'CUSTOM_SMTP_PORT' && (Number(settings[k]) < 1 || Number(settings[k]) > 65535)) {
+      const err = new Error('Validation error: CUSTOM_SMTP_PORT must be between 1 and 65535.');
       err.statusCode = 400;
       throw err;
     }

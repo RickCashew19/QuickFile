@@ -129,17 +129,23 @@ async function registerCitizen(payload, ipAddress, userAgent) {
   let primaryPhone = str(phone || contact_number || '', 'phone', { max: 30 });
   if (primaryPhone) {
     const norm = normalizePhilippinePhone(primaryPhone);
-    if (norm.isValid) {
-      primaryPhone = norm.local;
+    if (!norm.isValid) {
+      const error = new Error('Validation error: phone must be a valid Philippine mobile number.');
+      error.statusCode = 400;
+      throw error;
     }
+    primaryPhone = norm.local;
   }
 
   let emergencyPhone = str(emergency_contact_number || '', 'emergency_contact_number', { max: 30 });
   if (emergencyPhone) {
     const normEmergency = normalizePhilippinePhone(emergencyPhone);
-    if (normEmergency.isValid) {
-      emergencyPhone = normEmergency.local;
+    if (!normEmergency.isValid) {
+      const error = new Error('Validation error: emergency_contact_number must be a valid Philippine mobile number.');
+      error.statusCode = 400;
+      throw error;
     }
+    emergencyPhone = normEmergency.local;
   }
 
   // Build the profile payload first, then derive the User mirror from the very

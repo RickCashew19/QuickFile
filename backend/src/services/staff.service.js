@@ -16,6 +16,7 @@ const {
 } = require('../config/constants');
 const { config } = require('../config');
 const { transitionRequestStatus } = require('../helpers/requestTransition');
+const { str } = require('../validators/fieldValidator');
 const requestLockService = require('./requestLock.service');
 const { createRequest } = require('./request.service');
 const {
@@ -829,7 +830,10 @@ async function releaseRequest(requestId, paymentData, actorUser, ipAddress, user
     if (payment_status === PAYMENT_STATUSES.PAID) {
       extraUpdates.payment_status = PAYMENT_STATUSES.PAID;
       extraUpdates.paid_at = new Date();
-      extraUpdates.payment_reference = String(payment_reference || '').trim();
+      extraUpdates.payment_reference = str(payment_reference || '', 'payment_reference', {
+        max: 50,
+        pattern: /^[A-Za-z0-9 _\-/#.]*$/,
+      });
       extraUpdates.payment_recorded_by = actorUser._id;
     } else if (payment_status === PAYMENT_STATUSES.WAIVED) {
       if (!waiver_reason || !String(waiver_reason).trim()) {

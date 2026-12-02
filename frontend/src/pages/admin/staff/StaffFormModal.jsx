@@ -4,6 +4,7 @@ import { Button } from '../../../components/shared/Button';
 import { Input } from '../../../components/shared/Input';
 import { Alert } from '../../../components/shared/Alert';
 import { cleanPhoneInput, normalizePhilippinePhone } from '../../../utils/phoneUtil';
+import { isValidEmail } from '../../../validators/validators';
 
 export function StaffFormModal({ isOpen, onClose, onSave, staff = null, isSaving = false }) {
   const isEditing = Boolean(staff);
@@ -70,7 +71,7 @@ export function StaffFormModal({ isOpen, onClose, onSave, staff = null, isSaving
     }
 
     if (!isEditing) {
-      if (!formData.email.trim() || !formData.email.includes('@')) {
+      if (!isValidEmail(formData.email)) {
         setError('Valid email address is required.');
         return;
       }

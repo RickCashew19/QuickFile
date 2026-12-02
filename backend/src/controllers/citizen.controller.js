@@ -1,5 +1,6 @@
 const citizenService = require('../services/citizen.service');
 const asyncHandler = require('../helpers/asyncHandler');
+const { str } = require('../validators/fieldValidator');
 
 /**
  * Get current citizen profile + completeness score
@@ -57,6 +58,52 @@ const updateProfile = asyncHandler(async (req, res) => {
         data: null,
       });
     }
+  }
+
+  // Rules already enforced in the browser must also hold for direct API calls.
+  const fieldMaxLengths = {
+    first_name: 100, middle_name: 100, last_name: 100, suffix: 20,
+    gender: 20, civil_status: 20, contact_number: 30,
+    purok_zone: 100, street_address: 200, barangay: 100, city: 100,
+    province: 100, occupation: 100, emergency_contact_name: 100,
+    emergency_contact_number: 30, valid_id_type: 50, valid_id_number: 50,
+  };
+  try {
+    for (const field of stringFields) {
+      if (typeof req.body[field] === 'string') {
+        req.body[field] = str(req.body[field], field, { max: fieldMaxLengths[field] });
+      }
+    }
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message,
+      data: null,
+    });
+  }
+
+  if (req.body.birthdate && new Date(req.body.birthdate).getTime() > Date.now()) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation error: birthdate cannot be in the future.',
+      data: null,
+    });
+  }
+
+  if (req.body.gender !== undefined && !['male', 'female', 'other', ''].includes(req.body.gender)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation error: gender must be a valid option.',
+      data: null,
+    });
+  }
+
+  if (req.body.civil_status !== undefined && !['single', 'married', 'widowed', 'separated'].includes(req.body.civil_status)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation error: civil_status must be a valid option.',
+      data: null,
+    });
   }
 
   const result = await citizenService.updateCitizenProfile(

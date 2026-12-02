@@ -109,7 +109,12 @@ async function updateCitizenProfile(userId, updateData, ipAddress, userAgent) {
         const val = typeof updateData[field] === 'string' ? updateData[field].trim() : '';
         if (val) {
           const norm = normalizePhilippinePhone(val);
-          profile[field] = norm.isValid ? norm.local : val;
+          if (!norm.isValid) {
+            const error = new Error(`Validation error: ${field} must be a valid Philippine mobile number.`);
+            error.statusCode = 400;
+            throw error;
+          }
+          profile[field] = norm.local;
         } else {
           profile[field] = '';
         }

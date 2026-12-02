@@ -366,6 +366,28 @@ export function AdminSettingsPage({ initialPinVerified = false }) {
     const keysToSave = customKeys || customDrafts;
     const pinToUse = verifiedPin;
 
+    // Mirror the server-side allowlist/value rules so a bad value fails here
+    // instead of only after the PIN + 2FA flow.
+    for (const [key, value] of Object.entries(keysToSave || {})) {
+      if (typeof value !== 'string') {
+        setError(`${key} must be a string value.`);
+        return;
+      }
+      const max = key === 'CUSTOM_SMS_GATEWAY_URL' || key === 'CUSTOM_SMTP_HOST' ? 500 : 200;
+      if (value.trim().length > max) {
+        setError(`${key} must be at most ${max} characters.`);
+        return;
+      }
+    }
+    const smtpPort = keysToSave?.CUSTOM_SMTP_PORT;
+    if (smtpPort !== undefined && smtpPort !== '') {
+      const port = String(smtpPort).trim();
+      if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+        setError('SMTP port must be a whole number between 1 and 65535.');
+        return;
+      }
+    }
+
     if (!pinToUse) {
       // Fallback: If not already unlocked with PIN, prompt PIN modal first
       setPendingAction({ type: 'save', section, provider, customKeys: keysToSave });
@@ -913,6 +935,9 @@ export function AdminSettingsPage({ initialPinVerified = false }) {
                   />
                   <Input
                     label="Custom SMTP Port"
+                    type="number"
+                    min={1}
+                    max={65535}
                     placeholder="587 or 465"
                     value={customDrafts.CUSTOM_SMTP_PORT || ''}
                     onChange={(e) => handleDraftChange('CUSTOM_SMTP_PORT', e.target.value)}

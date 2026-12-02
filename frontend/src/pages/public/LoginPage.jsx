@@ -5,6 +5,7 @@ import { useRecaptcha } from '../../hooks/useRecaptcha';
 import { useGoogleSignIn } from '../../hooks/useGoogleSignIn';
 import { publicService } from '../../api/publicService';
 import { getSafeRedirect } from '../../utils/urlHelper';
+import { isValidEmail } from '../../validators/validators';
 import { Button } from '../../components/shared/Button';
 import { Input } from '../../components/shared/Input';
 import { Alert } from '../../components/shared/Alert';
@@ -102,6 +103,11 @@ export function LoginPage() {
 
     if (!email || !password) {
       setErrorMessage('Please enter both your email and password.');
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
 
