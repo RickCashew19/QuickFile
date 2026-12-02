@@ -19,6 +19,12 @@ const upload = multer({
     // Bound memory usage of multer's memory storage (max ~6 MB buffered per request).
     fileSize: 2 * 1024 * 1024, // 2 MB per file
     files: 3, // Maximum 3 files
+    // Bound non-file multipart fields too: multer defaults allow 1000 fields
+    // of 1 MB each, far beyond the 100kb JSON body cap.
+    fields: 10,
+    parts: 30,
+    fieldSize: 100_000,
+    fieldNameSize: 100,
   },
 });
 

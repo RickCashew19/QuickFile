@@ -106,7 +106,15 @@ describe('Citizen Validation Suite', () => {
       expect(result.errors.length).toBe(0);
     });
 
-    it('rejects files exceeding 5MB limit', () => {
+    it('accepts webp files like the backend magic-byte validator', () => {
+      const webp = new File(['RIFFxxxxWEBP'], 'photo.webp', { type: 'image/webp' });
+      const result = validateAttachments([webp], []);
+      expect(result.isValid).toBe(true);
+      expect(result.validFiles).toEqual([webp]);
+    });
+
+    it('rejects files exceeding the 2MB server limit', () => {
+      expect(MAX_ATTACHMENT_SIZE_BYTES).toBe(2 * 1024 * 1024);
       const oversized = new File(['a'], 'giant.pdf', { type: 'application/pdf' });
       Object.defineProperty(oversized, 'size', { value: MAX_ATTACHMENT_SIZE_BYTES + 100 });
 

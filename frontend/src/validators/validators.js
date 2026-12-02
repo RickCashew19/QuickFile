@@ -8,7 +8,8 @@ export const ALLOWED_ATTACHMENT_TYPES = [
   'application/pdf',
 ];
 
-export const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+// Must match backend/src/helpers/fileUpload.js (multer fileSize limit).
+export const MAX_ATTACHMENT_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_ATTACHMENT_COUNT = 3;
 
 // RFC 5322-compatible email regex (mirrors the backend strict validator).
@@ -129,29 +130,37 @@ export function validateProfileForm(formData) {
 /**
  * Validates incoming attachment files for upload
  */
-export function validateAttachments(incomingFiles, currentFiles = []) {
+export function validateAttachments(
+  incomingFiles,
+  currentFiles = [],
+  {
+    maxFiles = MAX_ATTACHMENT_COUNT,
+    maxSizeBytes = MAX_ATTACHMENT_SIZE_BYTES,
+    allowedTypes = ALLOWED_ATTACHMENT_TYPES,
+  } = {}
+) {
   const validFiles = [];
   const errors = [];
 
   const totalCount = currentFiles.length + incomingFiles.length;
-  if (totalCount > MAX_ATTACHMENT_COUNT) {
-    errors.push(`You can upload at most ${MAX_ATTACHMENT_COUNT} attachments (attempted ${totalCount}).`);
+  if (totalCount > maxFiles) {
+    errors.push(`You can upload at most ${maxFiles} attachments (attempted ${totalCount}).`);
   }
 
   for (const file of incomingFiles) {
-    if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) {
+    if (!allowedTypes.includes(file.type)) {
       errors.push(`"${file.name}" has an unsupported format. Only JPG, PNG, WEBP, and PDF files are allowed.`);
       continue;
     }
 
-    if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+    if (file.size > maxSizeBytes) {
       errors.push(
-        `"${file.name}" exceeds the maximum allowable file size of ${formatFileSize(MAX_ATTACHMENT_SIZE_BYTES)}.`
+        `"${file.name}" exceeds the maximum allowable file size of ${formatFileSize(maxSizeBytes)}.`
       );
       continue;
     }
 
-    if (currentFiles.length + validFiles.length < MAX_ATTACHMENT_COUNT) {
+    if (currentFiles.length + validFiles.length < maxFiles) {
       validFiles.push(file);
     }
   }

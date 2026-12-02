@@ -10,6 +10,11 @@ const uploadMiddleware = multer({
   limits: {
     fileSize: MAX_FILE_SIZE,
     files: 1,
+    // Match the 100kb JSON body cap for non-file multipart fields.
+    fields: 10,
+    parts: 20,
+    fieldSize: 100_000,
+    fieldNameSize: 100,
   },
 }).single('template');
 

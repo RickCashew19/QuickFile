@@ -1,14 +1,20 @@
 import { useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { formatFileSize } from '../../utils/formatters';
+import {
+  ALLOWED_ATTACHMENT_TYPES,
+  MAX_ATTACHMENT_COUNT,
+  MAX_ATTACHMENT_SIZE_BYTES,
+  validateAttachments,
+} from '../../validators/validators';
 import './FileDropzone.css';
 
 export function FileDropzone({
   files = [],
   onChange,
-  maxFiles = 3,
-  maxSizeBytes = 5 * 1024 * 1024, // 5MB
-  acceptedMimeTypes = ['image/jpeg', 'image/png', 'application/pdf'],
+  maxFiles = MAX_ATTACHMENT_COUNT,
+  maxSizeBytes = MAX_ATTACHMENT_SIZE_BYTES,
+  acceptedMimeTypes = ALLOWED_ATTACHMENT_TYPES,
   disabled = false,
   error = null,
   label = 'Upload Supporting Attachments',
@@ -19,28 +25,15 @@ export function FileDropzone({
 
   const handleFiles = (incomingFiles) => {
     setValidationError(null);
-    const newFiles = [...files];
-
-    for (const file of incomingFiles) {
-      if (newFiles.length >= maxFiles) {
-        setValidationError(`You can only upload a maximum of ${maxFiles} attachments.`);
-        break;
-      }
-
-      if (!acceptedMimeTypes.includes(file.type)) {
-        setValidationError(`Invalid file type "${file.name}". Only JPG, PNG, and PDF files are allowed.`);
-        continue;
-      }
-
-      if (file.size > maxSizeBytes) {
-        setValidationError(`"${file.name}" exceeds the maximum allowable file size of ${formatFileSize(maxSizeBytes)}.`);
-        continue;
-      }
-
-      newFiles.push(file);
-    }
-
-    onChange(newFiles);
+    // Use the same validator as the request forms so the UI can never accept
+    // a file the backend will reject (size/type/count) and vice versa.
+    const result = validateAttachments(incomingFiles, files, {
+      maxFiles,
+      maxSizeBytes,
+      allowedTypes: acceptedMimeTypes,
+    });
+    if (!result.isValid) setValidationError(result.errors[0]);
+    if (result.validFiles.length) onChange([...files, ...result.validFiles]);
   };
 
   const handleDrop = (e) => {
@@ -99,7 +92,7 @@ export function FileDropzone({
           Click to choose files or drag and drop here
         </span>
         <span className="qf-dropzone__hint">
-          Up to {maxFiles} files (JPG, PNG, PDF up to {formatFileSize(maxSizeBytes)} each)
+          Up to {maxFiles} files (JPG, PNG, WEBP, PDF up to {formatFileSize(maxSizeBytes)} each)
         </span>
 
         <input
